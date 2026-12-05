@@ -9,6 +9,7 @@ import Register from "./pages/register"
 import Profile from "./pages/profile"
 import RoutineForm from "./pages/routine-form"
 import Settings from "./pages/settings"
+import NotFound from "./pages/not-found"
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/routine-form" element={<RoutineForm />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   )
