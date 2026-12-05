@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
+import { loginUser } from "../storage/auth"
 
 const focusRing =
   "focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc-dark"
@@ -23,13 +24,20 @@ function Check() {
 }
 
 export default function Login() {
+  const navigate = useNavigate()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [remember, setRemember] = useState(false)
+  const [error, setError] = useState("")
 
   function handleSubmit(e) {
     e.preventDefault()
-    console.log({ email, password, remember })
+    const result = loginUser(email, password)
+    if (!result.ok) {
+      setError(result.message)
+      return
+    }
+    navigate("/dashboard")
   }
 
   return (
@@ -83,7 +91,10 @@ export default function Login() {
               autoComplete="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setError("")
+              }}
               className={inputClass}
             />
           </div>
@@ -98,7 +109,10 @@ export default function Login() {
               required
               minLength={8}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError("")
+              }}
               className={inputClass}
             />
           </div>
@@ -116,6 +130,11 @@ export default function Login() {
             </label>
             <a href="#" className={textLink}>Forgot password?</a>
           </div>
+
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
+          )}
+
           <button
             type="submit"
             className={`w-full rounded-md bg-acc-dark px-4 py-3 font-semibold text-white hover:bg-acc ${focusRing}`}
