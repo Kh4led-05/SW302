@@ -5,12 +5,14 @@ import { exercises } from "../data/exercises"
 const muscleGroups = ["Chest", "Back", "Legs", "Core", "Shoulders", "Cardio"]
 const equipmentList = ["Bodyweight", "Dumbbell", "Barbell", "Machine"]
 const difficulties = ["Beginner", "Intermediate", "Advanced"]
+const perPage = 6
 
 export default function Exercises() {
   const [search, setSearch] = useState("")
   const [muscle, setMuscle] = useState("")
   const [equipment, setEquipment] = useState("")
   const [difficulty, setDifficulty] = useState("")
+  const [page, setPage] = useState(1)
 
   const filtered = exercises.filter(
     (ex) =>
@@ -19,6 +21,13 @@ export default function Exercises() {
       (equipment === "" || ex.equipment === equipment) &&
       (difficulty === "" || ex.difficulty === difficulty)
   )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage))
+  const start = (page - 1) * perPage
+  const visible = filtered.slice(start, start + perPage)
+  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1)
+
+  const pageButton = "rounded-lg border px-3 py-2 text-sm font-semibold focus:outline focus:outline-2 focus:outline-acc"
 
   return (
     <div>
@@ -31,7 +40,10 @@ export default function Exercises() {
           id="search"
           type="search"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setPage(1)
+          }}
           placeholder="Search exercises..."
           className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
         />
@@ -43,7 +55,10 @@ export default function Exercises() {
           <select
             id="muscle"
             value={muscle}
-            onChange={(e) => setMuscle(e.target.value)}
+            onChange={(e) => {
+              setMuscle(e.target.value)
+              setPage(1)
+            }}
             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
           >
             <option value="">Any</option>
@@ -58,7 +73,10 @@ export default function Exercises() {
           <select
             id="equipment"
             value={equipment}
-            onChange={(e) => setEquipment(e.target.value)}
+            onChange={(e) => {
+              setEquipment(e.target.value)
+              setPage(1)
+            }}
             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
           >
             <option value="">Any</option>
@@ -73,7 +91,10 @@ export default function Exercises() {
           <select
             id="difficulty"
             value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value)}
+            onChange={(e) => {
+              setDifficulty(e.target.value)
+              setPage(1)
+            }}
             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
           >
             <option value="">Any</option>
@@ -89,19 +110,52 @@ export default function Exercises() {
       {filtered.length === 0 ? (
         <p className="mt-4 text-gray-600">No exercises match your filters.</p>
       ) : (
-        <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((ex) => (
-            <ExerciseCard
-              key={ex.id}
-              id={ex.id}
-              name={ex.name}
-              muscle={ex.muscle}
-              equipment={ex.equipment}
-              difficulty={ex.difficulty}
-              image={ex.image}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visible.map((ex) => (
+              <ExerciseCard
+                key={ex.id}
+                id={ex.id}
+                name={ex.name}
+                muscle={ex.muscle}
+                equipment={ex.equipment}
+                difficulty={ex.difficulty}
+                image={ex.image}
+              />
+            ))}
+          </ul>
+
+          <nav aria-label="Pagination" className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage(page - 1)}
+              disabled={page === 1}
+              className={`${pageButton} border-gray-300 text-blk disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Prev
+            </button>
+            {pageNumbers.map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setPage(n)}
+                aria-current={n === page ? "page" : undefined}
+                aria-label={`Page ${n}`}
+                className={`${pageButton} ${n === page ? "border-acc bg-acc text-white" : "border-gray-300 text-blk hover:bg-gray-100"}`}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPage(page + 1)}
+              disabled={page === totalPages}
+              className={`${pageButton} border-gray-300 text-blk disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Next
+            </button>
+          </nav>
+        </>
       )}
     </div>
   )
