@@ -1,20 +1,25 @@
 import { useState } from "react"
 import ExerciseCard from "../components/ExerciseCard"
-import { exercises } from "../data/exercises"
+import LibraryExerciseModal from "../components/LibraryExerciseModal"
+import Modal from "../components/Modal"
+import Button from "../components/Button"
+import useLocalStorage from "../hooks/useLocalStorage"
+import { exercises as initialExercises } from "../data/exercises"
+import { muscleGroups, equipmentList, difficulties, newExerciseDefaults } from "../data/exerciseOptions"
 
-const muscleGroups = ["Chest", "Back", "Legs", "Core", "Shoulders", "Cardio"]
-const equipmentList = ["Bodyweight", "Dumbbell", "Barbell", "Machine"]
-const difficulties = ["Beginner", "Intermediate", "Advanced"]
 const difficultyOrder = { Beginner: 1, Intermediate: 2, Advanced: 3 }
 const perPage = 6
 
 export default function Exercises() {
+  const [exercises, setExercises] = useLocalStorage("fitplan-exercises", initialExercises)
   const [search, setSearch] = useState("")
   const [muscle, setMuscle] = useState("")
   const [equipment, setEquipment] = useState("")
   const [difficulty, setDifficulty] = useState("")
   const [sort, setSort] = useState("name-asc")
   const [page, setPage] = useState(1)
+  const [editing, setEditing] = useState(null)
+  const [deleting, setDeleting] = useState(null)
 
   const filtered = exercises.filter(
     (ex) =>
@@ -32,16 +37,37 @@ export default function Exercises() {
   })
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / perPage))
-  const start = (page - 1) * perPage
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * perPage
   const visible = sorted.slice(start, start + perPage)
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1)
 
   const pageButton = "rounded-lg border px-3 py-2 text-sm font-semibold focus:outline focus:outline-2 focus:outline-acc"
 
+  function handleSave(data) {
+    if (editing === "new") {
+      const nextId = exercises.reduce((max, ex) => Math.max(max, ex.id), 0) + 1
+      setExercises([...exercises, { ...newExerciseDefaults, ...data, id: nextId, targets: [data.muscle] }])
+    } else {
+      setExercises(exercises.map((ex) => (ex.id === editing.id ? { ...ex, ...data } : ex)))
+    }
+    setEditing(null)
+  }
+
+  function handleDelete() {
+    setExercises(exercises.filter((ex) => ex.id !== deleting.id))
+    setDeleting(null)
+  }
+
   return (
     <div>
-      <h1 className="text-2xl font-bold text-blk">Exercise Library</h1>
-      <p className="mt-1 text-sm text-gray-600">Browse exercises and add them to your routine.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-blk">Exercise Library</h1>
+          <p className="mt-1 text-sm text-gray-600">Browse exercises and add them to your routine.</p>
+        </div>
+        <Button onClick={() => setEditing("new")}>+ Add exercise</Button>
+      </div>
 
       <div className="mt-4">
         <label htmlFor="search" className="sr-only">Search exercises</label>
@@ -149,6 +175,8 @@ export default function Exercises() {
                 equipment={ex.equipment}
                 difficulty={ex.difficulty}
                 image={ex.image}
+                onEdit={() => setEditing(ex)}
+                onDelete={() => setDeleting(ex)}
               />
             ))}
           </ul>
@@ -156,8 +184,8 @@ export default function Exercises() {
           <nav aria-label="Pagination" className="mt-6 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage === 1}
               className={`${pageButton} border-gray-300 text-blk disabled:cursor-not-allowed disabled:opacity-50`}
             >
               Prev
@@ -167,23 +195,41 @@ export default function Exercises() {
                 key={n}
                 type="button"
                 onClick={() => setPage(n)}
-                aria-current={n === page ? "page" : undefined}
+                aria-current={n === currentPage ? "page" : undefined}
                 aria-label={`Page ${n}`}
-                className={`${pageButton} ${n === page ? "border-acc bg-acc text-white" : "border-gray-300 text-blk hover:bg-gray-100"}`}
+                className={`${pageButton} ${n === currentPage ? "border-acc bg-acc text-white" : "border-gray-300 text-blk hover:bg-gray-100"}`}
               >
                 {n}
               </button>
             ))}
             <button
               type="button"
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
               className={`${pageButton} border-gray-300 text-blk disabled:cursor-not-allowed disabled:opacity-50`}
             >
               Next
             </button>
           </nav>
         </>
+      )}
+
+      {editing && (
+        <LibraryExerciseModal
+          exercise={editing === "new" ? null : editing}
+          onSave={handleSave}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
+      {deleting && (
+        <Modal title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)}>
+          <p className="text-gray-700">This exercise will be removed from your library.</p>
+          <div className="mt-4 flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={() => setDeleting(null)}>Cancel</Button>
+            <Button variant="danger" className="flex-1" onClick={handleDelete}>Delete</Button>
+          </div>
+        </Modal>
       )}
     </div>
   )
