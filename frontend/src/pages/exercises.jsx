@@ -5,6 +5,7 @@ import { exercises } from "../data/exercises"
 const muscleGroups = ["Chest", "Back", "Legs", "Core", "Shoulders", "Cardio"]
 const equipmentList = ["Bodyweight", "Dumbbell", "Barbell", "Machine"]
 const difficulties = ["Beginner", "Intermediate", "Advanced"]
+const difficultyOrder = { Beginner: 1, Intermediate: 2, Advanced: 3 }
 const perPage = 6
 
 export default function Exercises() {
@@ -12,6 +13,7 @@ export default function Exercises() {
   const [muscle, setMuscle] = useState("")
   const [equipment, setEquipment] = useState("")
   const [difficulty, setDifficulty] = useState("")
+  const [sort, setSort] = useState("name-asc")
   const [page, setPage] = useState(1)
 
   const filtered = exercises.filter(
@@ -22,9 +24,16 @@ export default function Exercises() {
       (difficulty === "" || ex.difficulty === difficulty)
   )
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage))
+  const sorted = [...filtered].sort((a, b) => {
+    if (sort === "name-desc") return b.name.localeCompare(a.name)
+    if (sort === "difficulty-asc") return difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty]
+    if (sort === "difficulty-desc") return difficultyOrder[b.difficulty] - difficultyOrder[a.difficulty]
+    return a.name.localeCompare(b.name)
+  })
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / perPage))
   const start = (page - 1) * perPage
-  const visible = filtered.slice(start, start + perPage)
+  const visible = sorted.slice(start, start + perPage)
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1)
 
   const pageButton = "rounded-lg border px-3 py-2 text-sm font-semibold focus:outline focus:outline-2 focus:outline-acc"
@@ -105,9 +114,28 @@ export default function Exercises() {
         </div>
       </section>
 
-      <p className="mt-6 text-sm text-gray-600" aria-live="polite">{filtered.length} exercises</p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gray-600" aria-live="polite">{sorted.length} exercises</p>
+        <div className="flex items-center gap-2">
+          <label htmlFor="sort" className="text-sm font-semibold text-blk">Sort by</label>
+          <select
+            id="sort"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value)
+              setPage(1)
+            }}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline focus:outline-2 focus:outline-acc"
+          >
+            <option value="name-asc">Name (A to Z)</option>
+            <option value="name-desc">Name (Z to A)</option>
+            <option value="difficulty-asc">Difficulty (easiest first)</option>
+            <option value="difficulty-desc">Difficulty (hardest first)</option>
+          </select>
+        </div>
+      </div>
 
-      {filtered.length === 0 ? (
+      {sorted.length === 0 ? (
         <p className="mt-4 text-gray-600">No exercises match your filters.</p>
       ) : (
         <>
