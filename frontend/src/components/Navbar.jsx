@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
+import { getCurrentUser, logoutUser } from "../storage/auth"
 
 const links = [
   { to: "/", label: "Home" },
@@ -12,6 +13,15 @@ const menuItem =
   "block rounded px-3 py-2 text-blk hover:bg-gray-100 focus:outline focus:outline-2 focus:outline-acc"
 
 export default function Navbar() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const user = getCurrentUser()
+
+  function handleLogout() {
+    logoutUser()
+    navigate("/login")
+  }
+
   return (
     <header className="bg-acc-dark">
       <nav
@@ -31,7 +41,7 @@ export default function Navbar() {
           ))}
         </ul>
 
-        <details className="relative md:hidden">
+        <details key={`menu-${location.pathname}`} className="relative md:hidden">
           <summary
             aria-label="Open menu"
             className="cursor-pointer list-none rounded p-2 text-2xl text-white focus:outline focus:outline-2 focus:outline-white [&::-webkit-details-marker]:hidden"
@@ -49,7 +59,7 @@ export default function Navbar() {
           </ul>
         </details>
 
-        <details className="relative">
+        <details key={`account-${location.pathname}`} className="relative">
           <summary
             aria-label="Account menu"
             className="cursor-pointer list-none rounded p-1 text-gray-300 focus:outline focus:outline-2 focus:outline-white [&::-webkit-details-marker]:hidden"
@@ -61,8 +71,22 @@ export default function Navbar() {
           </summary>
           <ul className="absolute right-0 z-10 mt-2 w-40 rounded border border-gray-200 bg-white p-2 shadow">
             <li><Link to="/profile" className={menuItem}>Profile</Link></li>
-            <li><Link to="/login" className={menuItem}>Log in</Link></li>
-            <li><Link to="/register" className={menuItem}>Register</Link></li>
+            {user ? (
+              <li>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className={`w-full text-left ${menuItem}`}
+                >
+                  Log out
+                </button>
+              </li>
+            ) : (
+              <>
+                <li><Link to="/login" className={menuItem}>Log in</Link></li>
+                <li><Link to="/register" className={menuItem}>Register</Link></li>
+              </>
+            )}
           </ul>
         </details>
       </nav>

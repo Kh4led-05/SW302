@@ -17,7 +17,13 @@ export function registerUser({ name, email, password, goal }) {
     return { ok: false, message: "An account with this email already exists." }
   }
 
-  users.push({ name: name.trim(), email: cleanEmail, password, goal })
+  users.push({
+    name: name.trim(),
+    email: cleanEmail,
+    password,
+    goal,
+    joined: new Date().toISOString(),
+  })
   localStorage.setItem(USERS_KEY, JSON.stringify(users))
   return { ok: true }
 }
@@ -34,7 +40,13 @@ export function loginUser(email, password) {
 
   localStorage.setItem(
     CURRENT_KEY,
-    JSON.stringify({ name: user.name, email: user.email, goal: user.goal })
+    JSON.stringify({
+      name: user.name,
+      email: user.email,
+      goal: user.goal,
+      joined: user.joined,
+      photo: user.photo,
+    })
   )
   return { ok: true }
 }
@@ -45,6 +57,21 @@ export function getCurrentUser() {
   } catch {
     return null
   }
+}
+
+export function updateCurrentUser(changes) {
+  const current = getCurrentUser()
+  if (!current) return null
+
+  const updated = { ...current, ...changes }
+  localStorage.setItem(CURRENT_KEY, JSON.stringify(updated))
+
+  const users = getUsers().map((u) =>
+    u.email === current.email ? { ...u, ...changes } : u
+  )
+  localStorage.setItem(USERS_KEY, JSON.stringify(users))
+
+  return updated
 }
 
 export function logoutUser() {
