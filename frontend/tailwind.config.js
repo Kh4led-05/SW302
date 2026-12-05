@@ -1,5 +1,5 @@
-module.exports = {
-  content: ["./pages/**/*.html", "./components/**/*.html"],
+export default {
+  content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       colors: {
@@ -14,4 +14,4 @@ module.exports = {
     },
   },
   plugins: [],
-};
+}
