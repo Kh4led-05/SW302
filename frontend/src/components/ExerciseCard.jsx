@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom"
 
-export default function ExerciseCard({ id, name, muscle, equipment, difficulty, image }) {
+export default function ExerciseCard({ id, name, muscle, equipment, difficulty, image, onEdit, onDelete }) {
   const badge = difficulty === "Advanced" ? "bg-acc-dark text-white" : "bg-green-300 text-acc-dark"
+  const smallButton = "rounded-lg border px-3 py-2 text-sm font-semibold focus:outline focus:outline-2 focus:outline-offset-2"
 
   return (
     <li>
@@ -12,7 +13,30 @@ export default function ExerciseCard({ id, name, muscle, equipment, difficulty, 
         </h3>
         <p className="text-sm text-gray-500">{muscle} • {equipment}</p>
         <span className={`mt-1 inline-block w-fit rounded px-2 py-0.5 text-xs font-semibold ${badge}`}>{difficulty}</span>
-        <button type="button" className="mt-3 rounded-lg bg-acc px-3 py-2 text-sm font-bold text-white hover:bg-acc-dark focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc">+ Add</button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="flex-1 rounded-lg bg-acc px-3 py-2 text-sm font-bold text-white hover:bg-acc-dark focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc"
+          >
+            + Add
+          </button>
+          <button
+            type="button"
+            aria-label={`Edit ${name}`}
+            onClick={onEdit}
+            className={`${smallButton} border-gray-300 text-blk hover:bg-gray-100 focus:outline-acc`}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${name}`}
+            onClick={onDelete}
+            className={`${smallButton} border-red-300 text-red-700 hover:bg-red-50 focus:outline-red-700`}
+          >
+            Delete
+          </button>
+        </div>
       </article>
     </li>
   )
