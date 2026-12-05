@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom"
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import { getCurrentUser, logoutUser } from "../storage/auth"
 
 const links = [
@@ -31,12 +31,17 @@ export default function Navbar() {
         <ul className="hidden items-center gap-10 font-semibold text-white md:flex">
           {links.map((l) => (
             <li key={l.to}>
-              <Link
+              <NavLink
                 to={l.to}
-                className="hover:underline focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-white"
+                end={l.to === "/"}
+                className={({ isActive }) =>
+                  `hover:underline focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-white ${
+                    isActive ? "underline decoration-2 underline-offset-8" : ""
+                  }`
+                }
               >
                 {l.label}
-              </Link>
+              </NavLink>
             </li>
           ))}
         </ul>
@@ -51,9 +56,15 @@ export default function Navbar() {
           <ul className="absolute left-0 z-10 mt-2 w-48 rounded border border-gray-200 bg-white p-2 shadow">
             {links.map((l) => (
               <li key={l.to}>
-                <Link to={l.to} className={menuItem}>
+                <NavLink
+                  to={l.to}
+                  end={l.to === "/"}
+                  className={({ isActive }) =>
+                    `${menuItem} ${isActive ? "bg-gray-100 font-semibold text-acc-dark" : ""}`
+                  }
+                >
                   {l.label}
-                </Link>
+                </NavLink>
               </li>
             ))}
           </ul>
