@@ -8,7 +8,7 @@ import { muscleGroups, equipmentList, difficulties } from "../data/exerciseOptio
 
 const emptyForm = { name: "", muscle: "", equipment: "", difficulty: "" }
 
-export default function LibraryExerciseModal({ exercise, onSave, onClose }) {
+export default function LibraryExerciseModal({ exercise, saving, onSave, onClose }) {
   const [form, setForm] = useState(
     exercise
       ? { name: exercise.name, muscle: exercise.muscle, equipment: exercise.equipment, difficulty: exercise.difficulty }
@@ -72,8 +72,12 @@ export default function LibraryExerciseModal({ exercise, onSave, onClose }) {
           error={errors.difficulty}
         />
         <div className="flex gap-3 pt-2">
-          <Button variant="secondary" className="flex-1" onClick={onClose}>Cancel</Button>
-          <Button type="submit" className="flex-1">{exercise ? "Save" : "Add Exercise"}</Button>
+          <Button variant="secondary" className="flex-1 disabled:opacity-50" disabled={saving} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" className="flex-1 disabled:opacity-50" disabled={saving}>
+            {saving ? "Saving..." : exercise ? "Save" : "Add Exercise"}
+          </Button>
         </div>
       </form>
     </Modal>

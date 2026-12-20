@@ -22,4 +22,34 @@ Build inside <main> only. Do NOT edit the navbar or footer
 npm run build (inside frontend), then open the file in the browser
 Check mobile and desktop widths
 git add . / git commit -m "clear message" / git push -u origin yourname
-When a page is ready, open a Pull Request into main
+When a page is ready, open a Pull Request into phase4
+
+## Exercise Library and Exercise Detail (Kareem)
+
+### Features
+- Exercise Library page with search, filters (muscle group, equipment, difficulty), sorting, and pagination (6 per page)
+- Add, edit, and delete exercises through a validated form modal, with a delete confirmation
+- Exercise Detail page at /exercises/:id with target muscles, instructions, safety tips, and an Add to Custom Routine modal (sets, reps, rest)
+- Exercises are loaded and saved through the mock API in `frontend/src/services/api.js`
+
+### Components and files
+- pages/exercises.jsx and pages/exercise-detail.jsx
+- components/ExerciseCard.jsx (props: id, name, muscle, equipment, difficulty, image, onEdit, onDelete)
+- components/LibraryExerciseModal.jsx (add and edit form)
+- Shared components reused: Modal, Button, TextField, SelectField
+- utils/validateLibraryExercise.js and utils/validateExercise.js
+- data/exerciseOptions.js (filter options and defaults)
+- components/Spinner.jsx and components/ErrorMessage.jsx (loading and retry states)
+
+### Setup
+
+    cd frontend
+    npm install
+    npm run api
+
+In a second terminal:
+
+    cd frontend
+    npm run dev
+
+Then open http://localhost:5173/exercises
