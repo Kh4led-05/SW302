@@ -2,11 +2,17 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 import { registerUser } from "../storage/auth"
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 const focusRing =
   "focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc-dark"
 const textLink = `font-semibold text-acc-dark hover:text-acc hover:underline ${focusRing}`
-const inputClass =
-  "mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-3 text-sm text-blk placeholder:text-gray-500 focus:border-acc-dark focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-acc-dark"
+const inputBase =
+  "mt-1 block w-full rounded-md border bg-white px-3 py-3 text-sm text-blk placeholder:text-gray-500 focus:border-acc-dark focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-acc-dark"
+
+function inputClass(hasError) {
+  return `${inputBase} ${hasError ? "border-red-600" : "border-gray-300"}`
+}
 
 const emptyForm = {
   name: "",
@@ -23,6 +29,29 @@ const goals = [
   { value: "endurance", label: "Improve endurance" },
   { value: "general", label: "Stay active" },
 ]
+
+function validate(form) {
+  const errors = {}
+  if (!form.name.trim()) errors.name = "Enter your full name."
+  if (!form.email.trim()) errors.email = "Enter your email address."
+  else if (!emailPattern.test(form.email.trim())) errors.email = "Enter a valid email address."
+  if (!form.password) errors.password = "Enter a password."
+  else if (form.password.length < 8) errors.password = "Password must be at least 8 characters."
+  if (!form.confirmPassword) errors.confirmPassword = "Confirm your password."
+  else if (form.password !== form.confirmPassword) errors.confirmPassword = "Passwords do not match."
+  if (!form.goal) errors.goal = "Choose a fitness goal."
+  if (!form.terms) errors.terms = "You must accept the terms of use."
+  return errors
+}
+
+function FieldError({ id, message }) {
+  if (!message) return null
+  return (
+    <p id={id} className="mt-1 text-sm font-semibold text-red-700">
+      {message}
+    </p>
+  )
+}
 
 function Check() {
   return (
@@ -41,27 +70,30 @@ function Check() {
 
 export default function Register() {
   const [form, setForm] = useState(emptyForm)
-  const [error, setError] = useState("")
+  const [errors, setErrors] = useState({})
   const [success, setSuccess] = useState(false)
 
   function handleChange(e) {
     const { name, value, type, checked } = e.target
     setForm({ ...form, [name]: type === "checkbox" ? checked : value })
-    setError("")
+    setErrors({ ...errors, [name]: undefined })
     setSuccess(false)
   }
 
   function handleSubmit(e) {
     e.preventDefault()
-    if (form.password !== form.confirmPassword) {
-      setError("Passwords do not match.")
+    const found = validate(form)
+    if (Object.keys(found).length > 0) {
+      setErrors(found)
+      setSuccess(false)
       return
     }
     const result = registerUser(form)
     if (!result.ok) {
-      setError(result.message)
+      setErrors({ email: result.message })
       return
     }
+    setErrors({})
     setSuccess(true)
     setForm(emptyForm)
   }
@@ -106,35 +138,43 @@ export default function Register() {
         <h2 id="form-title" className="mt-6 text-2xl font-medium text-blk">Create your account</h2>
         <p className="mt-1 text-sm text-gray-600">All fields are required.</p>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div>
             <label htmlFor="name" className="block text-sm font-semibold text-blk">Full name</label>
             <input
               id="name"
               name="name"
               type="text"
-              placeholder="Charlie Kirk"
+              placeholder="Alex Morgan"
               autoComplete="name"
               required
               value={form.name}
               onChange={handleChange}
-              className={inputClass}
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? "name-error" : undefined}
+              className={inputClass(errors.name)}
             />
+            <FieldError id="name-error" message={errors.name} />
           </div>
+
           <div>
             <label htmlFor="email" className="block text-sm font-semibold text-blk">Email address</label>
             <input
               id="email"
               name="email"
               type="email"
-              placeholder="kirk@example.com"
+              placeholder="name@example.com"
               autoComplete="email"
               required
               value={form.email}
               onChange={handleChange}
-              className={inputClass}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              className={inputClass(errors.email)}
             />
+            <FieldError id="email-error" message={errors.email} />
           </div>
+
           <div>
             <label htmlFor="password" className="block text-sm font-semibold text-blk">Password</label>
             <input
@@ -144,14 +184,16 @@ export default function Register() {
               placeholder="At least 8 characters"
               autoComplete="new-password"
               required
-              minLength={8}
-              aria-describedby="password-hint"
               value={form.password}
               onChange={handleChange}
-              className={inputClass}
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "password-error password-hint" : "password-hint"}
+              className={inputClass(errors.password)}
             />
+            <p id="password-hint" className="mt-1 text-xs text-gray-600">Use 8 or more characters.</p>
+            <FieldError id="password-error" message={errors.password} />
           </div>
-          <p id="password-hint" className="-mt-2 text-xs text-gray-600">Use 8 or more characters.</p>
+
           <div>
             <label htmlFor="confirm-password" className="block text-sm font-semibold text-blk">Confirm password</label>
             <input
@@ -161,12 +203,15 @@ export default function Register() {
               placeholder="Repeat your password"
               autoComplete="new-password"
               required
-              minLength={8}
               value={form.confirmPassword}
               onChange={handleChange}
-              className={inputClass}
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={errors.confirmPassword ? "confirm-error" : undefined}
+              className={inputClass(errors.confirmPassword)}
             />
+            <FieldError id="confirm-error" message={errors.confirmPassword} />
           </div>
+
           <div>
             <label htmlFor="goal" className="block text-sm font-semibold text-blk">Fitness goal</label>
             <select
@@ -175,30 +220,35 @@ export default function Register() {
               required
               value={form.goal}
               onChange={handleChange}
-              className={inputClass}
+              aria-invalid={Boolean(errors.goal)}
+              aria-describedby={errors.goal ? "goal-error" : undefined}
+              className={inputClass(errors.goal)}
             >
               <option value="">Choose a goal</option>
               {goals.map((g) => (
                 <option key={g.value} value={g.value}>{g.label}</option>
               ))}
             </select>
+            <FieldError id="goal-error" message={errors.goal} />
           </div>
-          <label htmlFor="terms" className="flex items-start gap-2 text-sm text-gray-700">
-            <input
-              id="terms"
-              name="terms"
-              type="checkbox"
-              required
-              checked={form.terms}
-              onChange={handleChange}
-              className={`mt-0.5 size-4 accent-acc-dark ${focusRing}`}
-            />
-            I agree to the terms of use
-          </label>
 
-          {error && (
-            <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
-          )}
+          <div>
+            <label htmlFor="terms" className="flex items-start gap-2 text-sm text-gray-700">
+              <input
+                id="terms"
+                name="terms"
+                type="checkbox"
+                required
+                checked={form.terms}
+                onChange={handleChange}
+                aria-invalid={Boolean(errors.terms)}
+                aria-describedby={errors.terms ? "terms-error" : undefined}
+                className={`mt-0.5 size-4 accent-acc-dark ${focusRing}`}
+              />
+              I agree to the terms of use
+            </label>
+            <FieldError id="terms-error" message={errors.terms} />
+          </div>
 
           {success && (
             <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm font-semibold text-acc-dark">

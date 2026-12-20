@@ -2,11 +2,35 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { loginUser } from "../storage/auth"
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 const focusRing =
   "focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc-dark"
 const textLink = `font-semibold text-acc-dark hover:text-acc hover:underline ${focusRing}`
-const inputClass =
-  "mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-3 text-sm text-blk placeholder:text-gray-500 focus:border-acc-dark focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-acc-dark"
+const inputBase =
+  "mt-1 block w-full rounded-md border bg-white px-3 py-3 text-sm text-blk placeholder:text-gray-500 focus:border-acc-dark focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-acc-dark"
+
+function inputClass(hasError) {
+  return `${inputBase} ${hasError ? "border-red-600" : "border-gray-300"}`
+}
+
+function validate(email, password) {
+  const errors = {}
+  if (!email.trim()) errors.email = "Enter your email address."
+  else if (!emailPattern.test(email.trim())) errors.email = "Enter a valid email address."
+  if (!password) errors.password = "Enter your password."
+  else if (password.length < 8) errors.password = "Password must be at least 8 characters."
+  return errors
+}
+
+function FieldError({ id, message }) {
+  if (!message) return null
+  return (
+    <p id={id} className="mt-1 text-sm font-semibold text-red-700">
+      {message}
+    </p>
+  )
+}
 
 function Check() {
   return (
@@ -28,13 +52,21 @@ export default function Login() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [remember, setRemember] = useState(false)
-  const [error, setError] = useState("")
+  const [errors, setErrors] = useState({})
+  const [loginError, setLoginError] = useState("")
 
   function handleSubmit(e) {
     e.preventDefault()
+    const found = validate(email, password)
+    if (Object.keys(found).length > 0) {
+      setErrors(found)
+      setLoginError("")
+      return
+    }
     const result = loginUser(email, password)
     if (!result.ok) {
-      setError(result.message)
+      setErrors({})
+      setLoginError(result.message)
       return
     }
     navigate("/dashboard")
@@ -80,7 +112,7 @@ export default function Login() {
         <h2 id="form-title" className="mt-6 text-2xl font-medium text-blk">Login to your account</h2>
         <p className="mt-1 text-sm text-gray-600">Enter your details below.</p>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-semibold text-blk">Email address</label>
             <input
@@ -93,11 +125,16 @@ export default function Login() {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
-                setError("")
+                setErrors({ ...errors, email: undefined })
+                setLoginError("")
               }}
-              className={inputClass}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              className={inputClass(errors.email)}
             />
+            <FieldError id="email-error" message={errors.email} />
           </div>
+
           <div>
             <label htmlFor="password" className="block text-sm font-semibold text-blk">Password</label>
             <input
@@ -107,15 +144,19 @@ export default function Login() {
               placeholder="Enter your password"
               autoComplete="current-password"
               required
-              minLength={8}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value)
-                setError("")
+                setErrors({ ...errors, password: undefined })
+                setLoginError("")
               }}
-              className={inputClass}
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              className={inputClass(errors.password)}
             />
+            <FieldError id="password-error" message={errors.password} />
           </div>
+
           <div className="flex items-center justify-between text-sm">
             <label htmlFor="remember" className="flex items-center gap-2 text-gray-700">
               <input
@@ -131,8 +172,8 @@ export default function Login() {
             <a href="#" className={textLink}>Forgot password?</a>
           </div>
 
-          {error && (
-            <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
+          {loginError && (
+            <p role="alert" className="text-sm font-semibold text-red-700">{loginError}</p>
           )}
 
           <button

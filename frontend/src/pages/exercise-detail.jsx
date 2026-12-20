@@ -1,39 +1,41 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { exercises } from "../data/exercises"
+import Modal from "../components/Modal"
+import Button from "../components/Button"
+import TextField from "../components/TextField"
+import useLocalStorage from "../hooks/useLocalStorage"
+import validateExercise from "../utils/validateExercise"
+import { exercises as initialExercises } from "../data/exercises"
 
 export default function ExerciseDetail() {
   const { id } = useParams()
+  const [exercises] = useLocalStorage("fitplan-exercises", initialExercises)
   const exercise = exercises.find((ex) => ex.id === Number(id))
 
   const [open, setOpen] = useState(false)
-  const [sets, setSets] = useState("3")
-  const [reps, setReps] = useState("10")
-  const [added, setAdded] = useState(false)
-  const setsRef = useRef(null)
-  const buttonRef = useRef(null)
+  const [form, setForm] = useState({ sets: "3", reps: "10", rest: "60" })
+  const [errors, setErrors] = useState({})
+  const [added, setAdded] = useState(null)
 
-  useEffect(() => {
-    setAdded(false)
-  }, [id])
+  function openModal() {
+    setErrors({})
+    setOpen(true)
+  }
 
-  useEffect(() => {
-    if (!open) return
-    setsRef.current.focus()
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false)
+  function handleChange(event) {
+    const { name, value } = event.target
+    setForm({ ...form, [name]: value })
+    setErrors({ ...errors, [name]: undefined })
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    const found = validateExercise({ name: exercise.name, ...form })
+    setErrors(found)
+    if (Object.keys(found).length === 0) {
+      setAdded({ id: exercise.id, ...form })
+      setOpen(false)
     }
-    window.addEventListener("keydown", onKey)
-    return () => {
-      window.removeEventListener("keydown", onKey)
-      if (buttonRef.current) buttonRef.current.focus()
-    }
-  }, [open])
-
-  function handleSubmit(e) {
-    e.preventDefault()
-    setOpen(false)
-    setAdded(true)
   }
 
   if (!exercise) {
@@ -48,7 +50,6 @@ export default function ExerciseDetail() {
   }
 
   const badge = exercise.difficulty === "Advanced" ? "bg-acc-dark text-white" : "bg-green-300 text-acc-dark"
-  const inputStyle = "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
 
   return (
     <div>
@@ -73,19 +74,13 @@ export default function ExerciseDetail() {
             </ul>
           </section>
 
-          <button
-            ref={buttonRef}
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setOpen(true)}
-            className="mt-6 rounded-lg bg-acc px-4 py-3 font-bold text-white hover:bg-acc-dark focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc"
-          >
+          <Button aria-haspopup="dialog" onClick={openModal} className="mt-6">
             Add to Custom Routine
-          </button>
+          </Button>
 
-          {added && (
+          {added && added.id === exercise.id && (
             <p role="status" className="mt-3 text-sm font-semibold text-acc-dark">
-              Added to your routine: {sets} sets × {reps} reps.
+              Added to your routine: {added.sets} sets × {added.reps} reps, {added.rest} sec rest.
             </p>
           )}
         </div>
@@ -112,67 +107,19 @@ export default function ExerciseDetail() {
       </div>
 
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="routine-title"
-            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="routine-title" className="text-lg font-bold text-blk">Add {exercise.name} to routine</h2>
-
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="sets" className="block text-sm font-semibold text-blk">Sets</label>
-                <input
-                  ref={setsRef}
-                  id="sets"
-                  type="number"
-                  min="1"
-                  max="20"
-                  required
-                  value={sets}
-                  onChange={(e) => setSets(e.target.value)}
-                  className={inputStyle}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="reps" className="block text-sm font-semibold text-blk">Repetitions</label>
-                <input
-                  id="reps"
-                  type="number"
-                  min="1"
-                  max="100"
-                  required
-                  value={reps}
-                  onChange={(e) => setReps(e.target.value)}
-                  className={inputStyle}
-                />
-              </div>
-
-              <div className="flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 font-semibold text-blk hover:bg-gray-100 focus:outline focus:outline-2 focus:outline-acc"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-acc px-4 py-2 font-bold text-white hover:bg-acc-dark focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc"
-                >
-                  Add
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Modal title={`Add ${exercise.name} to routine`} onClose={() => setOpen(false)}>
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <TextField id="routine-sets" name="sets" label="Sets" type="number" min="1" max="10" value={form.sets} onChange={handleChange} error={errors.sets} />
+              <TextField id="routine-reps" name="reps" label="Repetitions" type="number" min="1" max="100" value={form.reps} onChange={handleChange} error={errors.reps} />
+            </div>
+            <TextField id="routine-rest" name="rest" label="Rest time" type="number" min="0" max="600" suffix="sec" value={form.rest} onChange={handleChange} error={errors.rest} />
+            <div className="flex gap-3 pt-2">
+              <Button variant="secondary" className="flex-1" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" className="flex-1">Add</Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   )
