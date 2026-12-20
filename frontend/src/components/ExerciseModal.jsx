@@ -1,15 +1,18 @@
 import { useState } from "react"
+import { useAuth } from "../context/AuthContext"
 import Modal from "./Modal"
 import Button from "./Button"
 import TextField from "./TextField"
 import SelectField from "./SelectField"
 import validateExercise from "../utils/validateExercise"
 import { EXERCISE_LIBRARY } from "../data/routineData"
-
-const emptyExercise = { name: "", sets: "3", reps: "10", rest: "60" }
+import { defaultWorkoutDefaults } from "../data/settingsData"
 
 export default function ExerciseModal({ exercise, dayName, onSave, onClose }) {
-  const [form, setForm] = useState(exercise ?? emptyExercise)
+  const { user } = useAuth()
+  const [form, setForm] = useState(
+    exercise ?? { name: "", ...defaultWorkoutDefaults, ...user.workoutDefaults }
+  )
   const [errors, setErrors] = useState({})
 
   function handleChange(event) {

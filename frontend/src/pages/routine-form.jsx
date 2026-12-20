@@ -1,5 +1,10 @@
-import { useState } from "react"
-import useLocalStorage from "../hooks/useLocalStorage"
+import { useEffect, useState } from "react"
+import { useNavigate, useParams } from "react-router-dom"
+import { useAuth } from "../context/AuthContext"
+import { useToast } from "../context/ToastContext"
+import { getRoutine, createRoutine, updateRoutine, deleteRoutine } from "../services/api"
+import Spinner from "../components/Spinner"
+import ErrorMessage from "../components/ErrorMessage"
 import SectionCard from "../components/SectionCard"
 import TextField from "../components/TextField"
 import SelectField from "../components/SelectField"
@@ -9,7 +14,7 @@ import DayTabs from "../components/DayTabs"
 import ExerciseModal from "../components/ExerciseModal"
 import ExerciseRow from "../components/ExerciseRow"
 import validateExercise from "../utils/validateExercise"
-import { DAYS, DAY_NAMES, MEMBERS, GOALS, DIFFICULTIES, defaultRoutine } from "../data/routineData"
+import { DAYS, DAY_NAMES, MEMBERS, GOALS, DIFFICULTIES, emptyRoutine } from "../data/routineData"
 
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -44,14 +49,55 @@ function validateRoutine(routine) {
   return errors
 }
 
-export default function RoutineForm() {
-  const [savedRoutine, setSavedRoutine] = useLocalStorage("fitplan-routine", defaultRoutine)
-  const [routine, setRoutine] = useState(savedRoutine)
+function RoutineEditor({ id }) {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const { showToast } = useToast()
+  const [routine, setRoutine] = useState(id ? null : emptyRoutine)
+  const [savedRoutine, setSavedRoutine] = useState(emptyRoutine)
+  const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [attempt, setAttempt] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [selectedDay, setSelectedDay] = useState("Mon")
   const [errors, setErrors] = useState({})
-  const [status, setStatus] = useState("")
   const [editingExercise, setEditingExercise] = useState(null)
   const [exerciseToDelete, setExerciseToDelete] = useState(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    getRoutine(id)
+      .then((data) => {
+        if (cancelled) return
+        if (data.userId !== user.id) {
+          setLoadError("Routine not found.")
+        } else {
+          setRoutine(data)
+          setSavedRoutine(data)
+        }
+        setLoading(false)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setLoadError(error.message)
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id, attempt, user.id])
+
+  function retry() {
+    setLoadError("")
+    setLoading(true)
+    setAttempt(attempt + 1)
+  }
+
+  if (loading) return <Spinner label="Loading routine..." />
+  if (loadError) return <ErrorMessage message={loadError} onRetry={retry} />
 
   const dayExercises = routine.days[selectedDay]
   const hasErrors = Object.values(errors).some(Boolean)
@@ -60,19 +106,17 @@ export default function RoutineForm() {
     const { name, value } = event.target
     setRoutine({ ...routine, [name]: value })
     setErrors({ ...errors, [name]: undefined })
-    setStatus("")
   }
 
   function updateDay(exercises) {
     setRoutine({ ...routine, days: { ...routine.days, [selectedDay]: exercises } })
-    setStatus("")
   }
 
-  function updateExercise(id, field, value) {
-    updateDay(dayExercises.map((exercise) => (exercise.id === id ? { ...exercise, [field]: value } : exercise)))
-    if (errors.exercises?.[id]?.[field]) {
-      const rowErrors = { ...errors.exercises[id], [field]: undefined }
-      setErrors({ ...errors, exercises: { ...errors.exercises, [id]: rowErrors } })
+  function updateExercise(exerciseId, field, value) {
+    updateDay(dayExercises.map((exercise) => (exercise.id === exerciseId ? { ...exercise, [field]: value } : exercise)))
+    if (errors.exercises?.[exerciseId]?.[field]) {
+      const rowErrors = { ...errors.exercises[exerciseId], [field]: undefined }
+      setErrors({ ...errors, exercises: { ...errors.exercises, [exerciseId]: rowErrors } })
     }
   }
 
@@ -86,27 +130,52 @@ export default function RoutineForm() {
     setEditingExercise(null)
   }
 
-  function confirmDelete() {
+  function confirmExerciseDelete() {
     updateDay(dayExercises.filter((exercise) => exercise.id !== exerciseToDelete.id))
     setExerciseToDelete(null)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const found = validateRoutine(routine)
     setErrors(found)
-    if (Object.keys(found).length > 0) {
-      setStatus("")
-      return
+    if (Object.keys(found).length > 0) return
+    setSaving(true)
+    try {
+      if (id) {
+        const saved = await updateRoutine(id, { ...routine, userId: user.id })
+        setRoutine(saved)
+        setSavedRoutine(saved)
+        showToast("Routine updated.")
+      } else {
+        const saved = await createRoutine({ ...routine, userId: user.id })
+        showToast("Routine created.")
+        navigate(`/routine-form/${saved.id}`, { replace: true })
+      }
+    } catch (error) {
+      showToast(error.message, "error")
+    } finally {
+      setSaving(false)
     }
-    setSavedRoutine(routine)
-    setStatus("Routine saved.")
   }
 
   function handleCancel() {
     setRoutine(savedRoutine)
     setErrors({})
-    setStatus("Changes discarded.")
+    showToast("Changes discarded.")
+  }
+
+  async function confirmRoutineDelete() {
+    setDeleting(true)
+    try {
+      await deleteRoutine(id)
+      showToast("Routine deleted.")
+      navigate("/dashboard")
+    } catch (error) {
+      setDeleting(false)
+      setConfirmingDelete(false)
+      showToast(error.message, "error")
+    }
   }
 
   return (
@@ -119,14 +188,11 @@ export default function RoutineForm() {
             <p className="text-neutral-600 mt-3">Create and customize workout plans for your members.</p>
           </div>
           <div className="hidden sm:flex shrink-0 gap-3">
-            <Button variant="secondary" onClick={handleCancel}>Cancel</Button>
-            <Button type="submit">Save Routine</Button>
+            <Button variant="secondary" disabled={saving} className="disabled:opacity-60" onClick={handleCancel}>Cancel</Button>
+            <Button type="submit" disabled={saving} className="disabled:opacity-60">{saving ? "Saving..." : "Save Routine"}</Button>
           </div>
         </div>
 
-        <div role="status" aria-live="polite">
-          {status && <p className="mb-4 rounded-md bg-green-50 px-4 py-3 font-semibold text-green-800">{status}</p>}
-        </div>
         {hasErrors && (
           <p role="alert" className="mb-4 rounded-md bg-red-50 px-4 py-3 font-semibold text-red-700">
             Please fix the errors below before saving.
@@ -193,10 +259,16 @@ export default function RoutineForm() {
           )}
         </SectionCard>
 
+        {id && (
+          <div className="mt-4 flex justify-end">
+            <Button variant="danger" onClick={() => setConfirmingDelete(true)}>Delete Routine</Button>
+          </div>
+        )}
+
         <div className="sm:hidden sticky bottom-0 z-10 pt-4 pb-4">
           <div className="flex gap-3 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg">
-            <Button variant="secondary" className="flex-1 px-2" onClick={handleCancel}>Cancel</Button>
-            <Button type="submit" className="flex-1 px-2">Save Routine</Button>
+            <Button variant="secondary" disabled={saving} className="flex-1 px-2 disabled:opacity-60" onClick={handleCancel}>Cancel</Button>
+            <Button type="submit" disabled={saving} className="flex-1 px-2 disabled:opacity-60">{saving ? "Saving..." : "Save Routine"}</Button>
           </div>
         </div>
       </form>
@@ -217,10 +289,29 @@ export default function RoutineForm() {
           </p>
           <div className="mt-6 flex gap-3">
             <Button variant="secondary" className="flex-1" onClick={() => setExerciseToDelete(null)}>Cancel</Button>
-            <Button variant="danger" className="flex-1" onClick={confirmDelete}>Remove</Button>
+            <Button variant="danger" className="flex-1" onClick={confirmExerciseDelete}>Remove</Button>
+          </div>
+        </Modal>
+      )}
+
+      {confirmingDelete && (
+        <Modal title="Delete routine?" onClose={() => setConfirmingDelete(false)}>
+          <p className="text-neutral-700">
+            Delete <strong>{routine.name}</strong>? This removes the whole routine and cannot be undone.
+          </p>
+          <div className="mt-6 flex gap-3">
+            <Button variant="secondary" disabled={deleting} className="flex-1 disabled:opacity-60" onClick={() => setConfirmingDelete(false)}>Cancel</Button>
+            <Button variant="danger" disabled={deleting} className="flex-1 disabled:opacity-60" onClick={confirmRoutineDelete}>
+              {deleting ? "Deleting..." : "Delete"}
+            </Button>
           </div>
         </Modal>
       )}
     </>
   )
+}
+
+export default function RoutineForm() {
+  const { id } = useParams()
+  return <RoutineEditor key={id ?? "new"} id={id} />
 }

@@ -56,3 +56,11 @@ export const defaultRoutine = {
     Sun: [],
   },
 }
+export const emptyRoutine = {
+  name: "",
+  member: "",
+  goal: "",
+  difficulty: "",
+  weeks: "",
+  days: { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] },
+}

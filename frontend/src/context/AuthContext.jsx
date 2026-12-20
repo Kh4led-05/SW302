@@ -21,6 +21,8 @@ function toSession(user) {
     goal: user.goal,
     height: user.height,
     weight: user.weight,
+    notifications: user.notifications,
+    workoutDefaults: user.workoutDefaults,
     joined: user.joined,
     photo: user.photo,
   }
