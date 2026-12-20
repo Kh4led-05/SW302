@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 140" role="img" aria-label="Exercise image not available">
+  <rect width="200" height="140" fill="#fff7ed"/>
+  <g fill="none" stroke="#166534" stroke-width="6" stroke-linecap="round">
+    <line x1="60" y1="70" x2="140" y2="70"/>
+    <rect x="50" y="48" width="12" height="44" rx="4"/>
+    <rect x="138" y="48" width="12" height="44" rx="4"/>
+    <rect x="34" y="58" width="12" height="24" rx="4"/>
+    <rect x="154" y="58" width="12" height="24" rx="4"/>
+  </g>
+</svg>
