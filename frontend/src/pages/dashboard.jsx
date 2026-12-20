@@ -1,13 +1,12 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import StatCard from "../components/StatCard"
 import ActivityItem from "../components/ActivityItem"
-import useLocalStorage from "../hooks/useLocalStorage"
-
-const SEED = [
-  { id: 1, title: "Full Body Strength", date: "2026-10-24", minutes: 35 },
-  { id: 2, title: "Low-Impact Cardio", date: "2026-10-23", minutes: 25 },
-  { id: 3, title: "Core Essentials", date: "2026-10-22", minutes: 20 },
-]
+import Spinner from "../components/Spinner"
+import ErrorMessage from "../components/ErrorMessage"
+import Modal from "../components/Modal"
+import { getWorkouts, createWorkout, deleteWorkout } from "../services/api"
+import { useAuth } from "../context/AuthContext"
+import { useToast } from "../context/ToastContext"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const Y_AXIS = [40, 30, 20, 10, 0]
@@ -47,12 +46,98 @@ function computeStreak(workouts) {
   return streak
 }
 
+function validate({ title, date, minutes }) {
+  const errs = {}
+  if (!title.trim()) errs.title = "Workout name is required."
+  if (!date) errs.date = "Date is required."
+  if (!minutes || Number(minutes) <= 0) errs.minutes = "Minutes must be greater than 0."
+  return errs
+}
+
 export default function Dashboard() {
-  const [workouts, setWorkouts] = useLocalStorage("fitplan_workouts", SEED)
+  const { user } = useAuth()
+  const { showToast } = useToast()
+
+  const [workouts, setWorkouts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
+
   const [title, setTitle] = useState("")
   const [date, setDate] = useState(toKey(new Date()))
   const [minutes, setMinutes] = useState("")
-  const [error, setError] = useState("")
+  const [errors, setErrors] = useState({})
+  const [saving, setSaving] = useState(false)
+
+  const [toDelete, setToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+
+ const [reloadKey, setReloadKey] = useState(0)
+
+useEffect(() => {
+  let cancelled = false
+  getWorkouts(user.id)
+    .then((data) => {
+      if (cancelled) return
+      setWorkouts(data)
+      setLoadError(null)
+    })
+    .catch((e) => {
+      if (!cancelled) setLoadError(e.message || "Something went wrong")
+    })
+    .finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+  return () => {
+    cancelled = true
+  }
+}, [user.id, reloadKey])
+
+function retry() {
+  setLoading(true)
+  setLoadError(null)
+  setReloadKey((k) => k + 1)
+}
+  async function handleSubmit(e) {
+    e.preventDefault()
+    const errs = validate({ title, date, minutes })
+    setErrors(errs)
+    if (Object.keys(errs).length > 0) return
+
+    setSaving(true)
+    try {
+      const created = await createWorkout({
+        userId: user.id,
+        title: title.trim(),
+        date,
+        minutes: Number(minutes),
+      })
+      setWorkouts((prev) => [...prev, created])
+      setTitle("")
+      setMinutes("")
+      showToast("Workout added!")
+    } catch {
+      showToast("Failed to add workout", "error")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function confirmDelete() {
+    setDeleting(true)
+    try {
+      await deleteWorkout(toDelete.id)
+      setWorkouts((prev) => prev.filter((w) => w.id !== toDelete.id))
+      showToast("Workout deleted!")
+    } catch {
+      showToast("Failed to delete workout", "error")
+    } finally {
+      setDeleting(false)
+      setToDelete(null)
+    }
+  }
+
+  if (loading) return <Spinner />
+ if (loadError) return <ErrorMessage message={loadError} onRetry={retry} />
 
   const totalMinutes = workouts.reduce((sum, w) => sum + w.minutes, 0)
   const streak = computeStreak(workouts)
@@ -76,35 +161,10 @@ export default function Dashboard() {
     { label: "Current Workout Streak", value: `${streak} ${streak === 1 ? "day" : "days"}` },
   ]
 
-  function handleSubmit(e) {
-    e.preventDefault()
-    if (!title.trim()) {
-      setError("Workout name is required.")
-      return
-    }
-    if (!date) {
-      setError("Date is required.")
-      return
-    }
-    if (!minutes || Number(minutes) <= 0) {
-      setError("Minutes must be greater than 0.")
-      return
-    }
-    const workout = {
-      id: Date.now(),
-      title: title.trim(),
-      date,
-      minutes: Number(minutes),
-    }
-    setWorkouts([...workouts, workout])
-    setTitle("")
-    setMinutes("")
-    setError("")
-  }
-
-  function handleDelete(id) {
-    setWorkouts(workouts.filter((w) => w.id !== id))
-  }
+  const inputClass = (field) =>
+    `mt-1 w-full rounded border px-3 py-2 focus:outline focus:outline-2 focus:outline-acc ${
+      errors[field] ? "border-red-600" : "border-gray-300"
+    }`
 
   return (
     <div>
@@ -168,18 +228,23 @@ export default function Dashboard() {
 
         <section aria-labelledby="recent-title" className="rounded-xl border border-gray-200 bg-white p-4 md:col-span-2">
           <h2 id="recent-title" className="text-lg font-bold text-acc-dark">Recent Activity</h2>
-          <ul className="mt-3 divide-y divide-gray-200">
-            {recent.map((item) => (
-              <ActivityItem
-                key={item.id}
-                title={item.title}
-                date={item.date}
-                minutes={item.minutes}
-                onDelete={() => handleDelete(item.id)}
-              />
-            ))}
-          </ul>
-          {recent.length === 0 && <p className="mt-3 text-sm text-gray-500">No workouts logged yet.</p>}
+          {recent.length === 0 ? (
+            <p className="mt-3 text-sm text-gray-500">
+              No workouts logged yet. Use the form below to add your first one!
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-gray-200">
+              {recent.map((item) => (
+                <ActivityItem
+                  key={item.id}
+                  title={item.title}
+                  date={item.date}
+                  minutes={item.minutes}
+                  onDelete={() => setToDelete(item)}
+                />
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
@@ -193,8 +258,13 @@ export default function Dashboard() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full rounded border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby={errors.title ? "workout-title-error" : undefined}
+              className={inputClass("title")}
             />
+            {errors.title && (
+              <p id="workout-title-error" role="alert" className="mt-1 text-sm font-semibold text-red-600">{errors.title}</p>
+            )}
           </div>
           <div>
             <label htmlFor="workout-date" className="block text-sm font-semibold text-blk">Date</label>
@@ -203,8 +273,13 @@ export default function Dashboard() {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="mt-1 w-full rounded border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
+              aria-invalid={Boolean(errors.date)}
+              aria-describedby={errors.date ? "workout-date-error" : undefined}
+              className={inputClass("date")}
             />
+            {errors.date && (
+              <p id="workout-date-error" role="alert" className="mt-1 text-sm font-semibold text-red-600">{errors.date}</p>
+            )}
           </div>
           <div>
             <label htmlFor="workout-minutes" className="block text-sm font-semibold text-blk">Minutes</label>
@@ -214,20 +289,50 @@ export default function Dashboard() {
               min="1"
               value={minutes}
               onChange={(e) => setMinutes(e.target.value)}
-              className="mt-1 w-full rounded border border-gray-300 px-3 py-2 focus:outline focus:outline-2 focus:outline-acc"
+              aria-invalid={Boolean(errors.minutes)}
+              aria-describedby={errors.minutes ? "workout-minutes-error" : undefined}
+              className={inputClass("minutes")}
             />
+            {errors.minutes && (
+              <p id="workout-minutes-error" role="alert" className="mt-1 text-sm font-semibold text-red-600">{errors.minutes}</p>
+            )}
           </div>
           <div className="flex items-end">
             <button
               type="submit"
-              className="w-full rounded-lg bg-acc-dark px-5 py-2.5 font-bold text-white hover:opacity-90 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc"
+              disabled={saving}
+              className="w-full rounded-lg bg-acc-dark px-5 py-2.5 font-bold text-white hover:opacity-90 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc disabled:opacity-60"
             >
-              Add Workout
+              {saving ? "Adding..." : "Add Workout"}
             </button>
           </div>
         </form>
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-600">{error}</p>}
       </section>
+
+      {toDelete && (
+        <Modal onClose={() => setToDelete(null)} title="Delete workout?">
+          <p className="text-gray-600">
+            "{toDelete.title}" will be permanently removed. This can't be undone.
+          </p>
+          <div className="mt-5 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setToDelete(null)}
+              className="rounded-lg border border-gray-300 px-4 py-2 font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmDelete}
+              disabled={deleting}
+              className="rounded-lg bg-red-600 px-4 py-2 font-bold text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
