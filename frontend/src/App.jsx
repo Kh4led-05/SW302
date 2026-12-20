@@ -1,5 +1,6 @@
 import { Routes, Route } from "react-router-dom"
 import Layout from "./components/Layout"
+import ProtectedRoute from "./components/ProtectedRoute"
 import Home from "./pages/home"
 import Dashboard from "./pages/dashboard"
 import Exercises from "./pages/exercises"
@@ -16,14 +17,17 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
-        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/exercises" element={<Exercises />} />
         <Route path="/exercises/:id" element={<ExerciseDetail />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/routine-form" element={<RoutineForm />} />
-        <Route path="/settings" element={<Settings />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/routine-form" element={<RoutineForm />} />
+          <Route path="/routine-form/:id" element={<RoutineForm />} />
+          <Route path="/settings" element={<Settings />} />
+        </Route>
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
