@@ -65,6 +65,9 @@ function RoutineEditor({ id }) {
   const [editingExercise, setEditingExercise] = useState(null)
   const [exerciseToDelete, setExerciseToDelete] = useState(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [dragIndex, setDragIndex] = useState(null)
+  const [overIndex, setOverIndex] = useState(null)
+  const [announcement, setAnnouncement] = useState("")
 
   useEffect(() => {
     if (!id) return
@@ -133,6 +136,26 @@ function RoutineEditor({ id }) {
   function confirmExerciseDelete() {
     updateDay(dayExercises.filter((exercise) => exercise.id !== exerciseToDelete.id))
     setExerciseToDelete(null)
+  }
+
+  function moveExercise(from, to) {
+    if (from === to || to < 0 || to >= dayExercises.length) return
+    const next = [...dayExercises]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    updateDay(next)
+    setAnnouncement(`${moved.name} moved to position ${to + 1} of ${next.length} on ${DAY_NAMES[selectedDay]}.`)
+  }
+
+  function handleDrop(index) {
+    if (dragIndex !== null) moveExercise(dragIndex, index)
+    setDragIndex(null)
+    setOverIndex(null)
+  }
+
+  function handleDragEnd() {
+    setDragIndex(null)
+    setOverIndex(null)
   }
 
   async function handleSubmit(event) {
@@ -212,7 +235,7 @@ function RoutineEditor({ id }) {
         <SectionCard
           number="02"
           title="Workout Schedule"
-          description="Select a day and organize its exercises."
+          description="Select a day and organize its exercises. Drag the handle or use the arrow buttons to reorder."
           action={
             <Button className="w-full sm:w-auto flex items-center justify-center gap-2" onClick={() => setEditingExercise({})}>
               <span aria-hidden="true" className="text-xl leading-none">+</span> Add Exercise
@@ -230,7 +253,7 @@ function RoutineEditor({ id }) {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] border-separate border-spacing-y-2">
+              <table className="w-full min-w-[720px] border-separate border-spacing-y-2">
                 <caption className="sr-only">Exercises for {DAY_NAMES[selectedDay]}</caption>
                 <thead>
                   <tr className="text-xs font-semibold tracking-wider text-neutral-600 uppercase text-left">
@@ -247,16 +270,25 @@ function RoutineEditor({ id }) {
                       key={exercise.id}
                       exercise={exercise}
                       index={index}
+                      count={dayExercises.length}
                       errors={errors.exercises?.[exercise.id]}
+                      isDragging={dragIndex === index}
+                      isOver={dragIndex !== null && overIndex === index && dragIndex !== index}
                       onChange={updateExercise}
                       onEdit={setEditingExercise}
                       onDelete={setExerciseToDelete}
+                      onMove={moveExercise}
+                      onDragStart={setDragIndex}
+                      onDragEnter={setOverIndex}
+                      onDrop={handleDrop}
+                      onDragEnd={handleDragEnd}
                     />
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          <p role="status" className="sr-only">{announcement}</p>
         </SectionCard>
 
         {id && (
