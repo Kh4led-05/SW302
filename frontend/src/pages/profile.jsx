@@ -1,12 +1,12 @@
 import { useState } from "react"
-import { Link } from "react-router-dom"
-import { getCurrentUser, updateCurrentUser } from "../storage/auth"
+import { useAuth } from "../context/AuthContext"
+import { useToast } from "../context/ToastContext"
 
 const focusRing =
   "focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-acc-dark"
-const inputClass =
-  "mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-3 text-sm text-blk placeholder:text-gray-500 focus:border-acc-dark focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-acc-dark"
-const outlineButton = `mt-3 w-full rounded-md border-2 border-acc-dark px-4 py-2 font-semibold text-acc-dark hover:bg-green-50 ${focusRing}`
+const inputBase =
+  "mt-1 block w-full rounded-md border bg-white px-3 py-3 text-sm text-blk placeholder:text-gray-500 focus:border-acc-dark focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-acc-dark"
+const outlineButton = `mt-3 w-full rounded-md border-2 border-acc-dark px-4 py-2 font-semibold text-acc-dark transition hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`
 
 const goalLabels = {
   strength: "Build strength",
@@ -14,30 +14,6 @@ const goalLabels = {
   endurance: "Improve endurance",
   general: "Stay active",
 }
-
-const week = [
-  { day: "Monday", short: "M", minutes: 50 },
-  { day: "Tuesday", short: "T", minutes: 0 },
-  { day: "Wednesday", short: "W", minutes: 40 },
-  { day: "Thursday", short: "T", minutes: 0 },
-  { day: "Friday", short: "F", minutes: 46 },
-  { day: "Saturday", short: "S", minutes: 50 },
-  { day: "Sunday", short: "S", minutes: 0 },
-]
-
-const maxMinutes = Math.max(...week.map((d) => d.minutes))
-const totalMinutes = week.reduce((sum, d) => sum + d.minutes, 0)
-const workoutCount = week.filter((d) => d.minutes > 0).length
-const streak = 3
-const chartLabel =
-  "Minutes trained per day: " +
-  week.map((d) => `${d.day} ${d.minutes} minutes`).join("; ")
-
-const stats = [
-  { value: workoutCount, label: "Workouts" },
-  { value: totalMinutes, label: "Minutes" },
-  { value: streak, label: "Day streak" },
-]
 
 function formatJoined(iso) {
   if (!iso) return "New member"
@@ -76,49 +52,56 @@ function Avatar({ photo }) {
 }
 
 export default function Profile() {
-  const [user, setUser] = useState(getCurrentUser)
-  const [newName, setNewName] = useState(user ? user.name : "")
-  const [nameMessage, setNameMessage] = useState("")
-  const [photoMessage, setPhotoMessage] = useState("")
+  const { user, updateProfile } = useAuth()
+  const { showToast } = useToast()
+  const [newName, setNewName] = useState(user.name)
+  const [nameError, setNameError] = useState("")
   const [photoError, setPhotoError] = useState("")
+  const [saving, setSaving] = useState(false)
 
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-md rounded-xl border border-gray-200 bg-white p-6 text-center">
-        <h1 className="text-2xl font-medium text-blk">You are not logged in</h1>
-        <p className="mt-2 text-gray-600">Log in to see your profile.</p>
-        <Link
-          to="/login"
-          className={`mt-4 inline-block rounded-md bg-acc-dark px-5 py-2.5 font-semibold text-white hover:bg-acc ${focusRing}`}
-        >
-          Go to login
-        </Link>
-      </div>
-    )
-  }
-
-  function handleNameSubmit(e) {
+  async function handleNameSubmit(e) {
     e.preventDefault()
     const trimmed = newName.trim()
-    if (!trimmed) return
-    setUser(updateCurrentUser({ name: trimmed }))
-    setNameMessage("Name saved.")
+    if (trimmed.length < 2) {
+      setNameError("Name must be at least 2 characters.")
+      return
+    }
+    setNameError("")
+    setSaving(true)
+    try {
+      await updateProfile({ name: trimmed })
+      showToast("Name updated.")
+    } catch (error) {
+      setNameError(error.message)
+      showToast("Could not update your name.", "error")
+    } finally {
+      setSaving(false)
+    }
   }
 
   function handlePhotoChange(e) {
-    const file = e.target.files[0]
-    setPhotoMessage("")
+    const input = e.target
+    const file = input.files[0]
     setPhotoError("")
     if (!file) return
     if (file.size > 1024 * 1024) {
       setPhotoError("Image must be smaller than 1 MB.")
-      e.target.value = ""
+      input.value = ""
       return
     }
     const reader = new FileReader()
-    reader.onload = () => {
-      setUser(updateCurrentUser({ photo: reader.result }))
-      setPhotoMessage("Picture saved.")
+    reader.onload = async () => {
+      setSaving(true)
+      try {
+        await updateProfile({ photo: reader.result })
+        showToast("Profile picture updated.")
+      } catch (error) {
+        setPhotoError(error.message)
+        showToast("Could not update your picture.", "error")
+      } finally {
+        setSaving(false)
+        input.value = ""
+      }
     }
     reader.readAsDataURL(file)
   }
@@ -133,7 +116,7 @@ export default function Profile() {
           Welcome back, {firstName}
         </h1>
         <p className="mt-2 text-gray-600">
-          Keep your training details and weekly progress in one place.
+          Keep your training details in one place.
         </p>
       </header>
 
@@ -153,7 +136,7 @@ export default function Profile() {
               Edit profile
             </summary>
 
-            <form onSubmit={handleNameSubmit} className="mt-4 border-t border-gray-200 pt-4">
+            <form onSubmit={handleNameSubmit} noValidate className="mt-4 border-t border-gray-200 pt-4">
               <h3 className="font-semibold text-blk">Change name</h3>
               <label htmlFor="new-name" className="mt-2 block text-sm text-gray-700">Full name</label>
               <input
@@ -165,14 +148,18 @@ export default function Profile() {
                 value={newName}
                 onChange={(e) => {
                   setNewName(e.target.value)
-                  setNameMessage("")
+                  setNameError("")
                 }}
-                className={inputClass}
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? "new-name-error" : undefined}
+                className={`${inputBase} ${nameError ? "border-red-600" : "border-gray-300"}`}
               />
-              <button type="submit" className={outlineButton}>Save name</button>
-              {nameMessage && (
-                <p role="status" className="mt-2 text-sm font-semibold text-acc-dark">{nameMessage}</p>
+              {nameError && (
+                <p id="new-name-error" role="alert" className="mt-1 text-sm font-semibold text-red-700">{nameError}</p>
               )}
+              <button type="submit" disabled={saving} aria-busy={saving} className={outlineButton}>
+                {saving ? "Saving..." : "Save name"}
+              </button>
             </form>
 
             <div className="mt-4 border-t border-gray-200 pt-4">
@@ -185,89 +172,51 @@ export default function Profile() {
                 name="new-photo"
                 type="file"
                 accept="image/png, image/jpeg"
+                disabled={saving}
                 onChange={handlePhotoChange}
                 className={`mt-1 block w-full text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:font-semibold file:text-blk hover:file:bg-gray-200 ${focusRing}`}
               />
               {photoError && (
                 <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{photoError}</p>
               )}
-              {photoMessage && (
-                <p role="status" className="mt-2 text-sm font-semibold text-acc-dark">{photoMessage}</p>
-              )}
             </div>
           </details>
         </section>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
-          <section aria-labelledby="overview-title">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-acc-dark">Overview</p>
-                <h2 id="overview-title" className="mt-1 text-2xl font-medium text-blk">
-                  Your fitness profile
-                </h2>
-              </div>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-acc-dark">
-                Active member
-              </span>
+        <section
+          aria-labelledby="overview-title"
+          className="rounded-xl border border-gray-200 bg-white p-6"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-acc-dark">Overview</p>
+              <h2 id="overview-title" className="mt-1 text-2xl font-medium text-blk">
+                Your fitness profile
+              </h2>
             </div>
-            <dl className="mt-4 grid sm:grid-cols-2 sm:gap-x-8">
-              <div className="border-t border-gray-200 py-4">
-                <dt className="text-sm text-gray-600">Email</dt>
-                <dd className="mt-1 font-semibold text-blk">{user.email}</dd>
-              </div>
-              <div className="border-t border-gray-200 py-4">
-                <dt className="text-sm text-gray-600">Fitness goal</dt>
-                <dd className="mt-1 font-semibold text-blk">{goalLabels[user.goal] || "Not set"}</dd>
-              </div>
-              <div className="border-t border-gray-200 py-4">
-                <dt className="text-sm text-gray-600">Height</dt>
-                <dd className="mt-1 font-semibold text-blk">Not set</dd>
-              </div>
-              <div className="border-t border-gray-200 py-4">
-                <dt className="text-sm text-gray-600">Weight</dt>
-                <dd className="mt-1 font-semibold text-blk">Not set</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section aria-labelledby="activity-title" className="mt-4 border-t border-gray-200 pt-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-acc-dark">This week</p>
-            <h2 id="activity-title" className="mt-1 text-xl font-medium text-blk">Workout activity</h2>
-
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              {stats.map((s) => (
-                <div key={s.label} className="rounded-lg bg-gray-100 p-4">
-                  <p className="text-2xl font-bold text-acc-dark">{s.value}</p>
-                  <p className="mt-1 text-sm text-gray-700">{s.label}</p>
-                </div>
-              ))}
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-acc-dark">
+              Active member
+            </span>
+          </div>
+          <dl className="mt-4 grid sm:grid-cols-2 sm:gap-x-8">
+            <div className="border-t border-gray-200 py-4">
+              <dt className="text-sm text-gray-600">Email</dt>
+              <dd className="mt-1 font-semibold text-blk">{user.email}</dd>
             </div>
-
-            <figure className="mt-4">
-              <figcaption className="sr-only">Minutes trained per day this week</figcaption>
-              <ul
-                role="img"
-                aria-label={chartLabel}
-                className="flex h-40 items-end gap-2 border-b border-l border-gray-300 px-2"
-              >
-                {week.map((d, i) => (
-                  <li key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                    {d.minutes > 0 ? (
-                      <div
-                        className="w-full max-w-8 rounded-t bg-acc-dark"
-                        style={{ height: `${(d.minutes / maxMinutes) * 100}%` }}
-                      ></div>
-                    ) : (
-                      <div className="h-0.5 w-full max-w-8 bg-gray-300"></div>
-                    )}
-                    <span className="text-xs text-gray-700" aria-hidden="true">{d.short}</span>
-                  </li>
-                ))}
-              </ul>
-            </figure>
-          </section>
-        </div>
+            <div className="border-t border-gray-200 py-4">
+              <dt className="text-sm text-gray-600">Fitness goal</dt>
+              <dd className="mt-1 font-semibold text-blk">{goalLabels[user.goal] || user.goal || "Not set"}</dd>
+            </div>
+            <div className="border-t border-gray-200 py-4">
+              <dt className="text-sm text-gray-600">Height</dt>
+              <dd className="mt-1 font-semibold text-blk">{user.height ? `${user.height} cm` : "Not set"}</dd>
+            </div>
+            <div className="border-t border-gray-200 py-4">
+              <dt className="text-sm text-gray-600">Weight</dt>
+            <dd className="mt-1 font-semibold text-blk">{user.weight ? `${user.weight} kg` : "Not set"}</dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </>
   )

@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { Link } from "react-router-dom"
-import { registerUser } from "../storage/auth"
+import { Link, useNavigate } from "react-router-dom"
+import { useAuth } from "../context/AuthContext"
+import { useToast } from "../context/ToastContext"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -20,6 +21,8 @@ const emptyForm = {
   password: "",
   confirmPassword: "",
   goal: "",
+  height: "",
+  weight: "",
   terms: false,
 }
 
@@ -40,6 +43,10 @@ function validate(form) {
   if (!form.confirmPassword) errors.confirmPassword = "Confirm your password."
   else if (form.password !== form.confirmPassword) errors.confirmPassword = "Passwords do not match."
   if (!form.goal) errors.goal = "Choose a fitness goal."
+  if (form.height === "") errors.height = "Enter your height."
+  else if (Number(form.height) < 100 || Number(form.height) > 250) errors.height = "Height must be between 100 and 250 cm."
+  if (form.weight === "") errors.weight = "Enter your weight."
+  else if (Number(form.weight) < 30 || Number(form.weight) > 300) errors.weight = "Weight must be between 30 and 300 kg."
   if (!form.terms) errors.terms = "You must accept the terms of use."
   return errors
 }
@@ -69,33 +76,46 @@ function Check() {
 }
 
 export default function Register() {
+  const navigate = useNavigate()
+  const { register } = useAuth()
+  const { showToast } = useToast()
   const [form, setForm] = useState(emptyForm)
   const [errors, setErrors] = useState({})
-  const [success, setSuccess] = useState(false)
+  const [submitError, setSubmitError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
 
   function handleChange(e) {
     const { name, value, type, checked } = e.target
     setForm({ ...form, [name]: type === "checkbox" ? checked : value })
     setErrors({ ...errors, [name]: undefined })
-    setSuccess(false)
+    setSubmitError("")
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const found = validate(form)
     if (Object.keys(found).length > 0) {
       setErrors(found)
-      setSuccess(false)
-      return
-    }
-    const result = registerUser(form)
-    if (!result.ok) {
-      setErrors({ email: result.message })
+      setSubmitError("")
       return
     }
     setErrors({})
-    setSuccess(true)
-    setForm(emptyForm)
+    setSubmitError("")
+    setSubmitting(true)
+    try {
+      const result = await register(form)
+      if (!result.ok) {
+        setErrors({ email: result.message })
+        return
+      }
+      showToast("Account created. You can log in now.")
+      navigate("/login")
+    } catch (error) {
+      setSubmitError(error.message)
+      showToast("Could not create your account.", "error")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -232,6 +252,48 @@ export default function Register() {
             <FieldError id="goal-error" message={errors.goal} />
           </div>
 
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="height" className="block text-sm font-semibold text-blk">Height (cm)</label>
+              <input
+                id="height"
+                name="height"
+                type="number"
+                inputMode="decimal"
+                min="100"
+                max="250"
+                placeholder="175"
+                required
+                value={form.height}
+                onChange={handleChange}
+                aria-invalid={Boolean(errors.height)}
+                aria-describedby={errors.height ? "height-error" : undefined}
+                className={inputClass(errors.height)}
+              />
+              <FieldError id="height-error" message={errors.height} />
+            </div>
+
+            <div>
+              <label htmlFor="weight" className="block text-sm font-semibold text-blk">Weight (kg)</label>
+              <input
+                id="weight"
+                name="weight"
+                type="number"
+                inputMode="decimal"
+                min="30"
+                max="300"
+                placeholder="70"
+                required
+                value={form.weight}
+                onChange={handleChange}
+                aria-invalid={Boolean(errors.weight)}
+                aria-describedby={errors.weight ? "weight-error" : undefined}
+                className={inputClass(errors.weight)}
+              />
+              <FieldError id="weight-error" message={errors.weight} />
+            </div>
+          </div>
+
           <div>
             <label htmlFor="terms" className="flex items-start gap-2 text-sm text-gray-700">
               <input
@@ -250,17 +312,17 @@ export default function Register() {
             <FieldError id="terms-error" message={errors.terms} />
           </div>
 
-          {success && (
-            <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm font-semibold text-acc-dark">
-              Account created successfully.
-            </p>
+          {submitError && (
+            <p role="alert" className="text-sm font-semibold text-red-700">{submitError}</p>
           )}
 
           <button
             type="submit"
-            className={`w-full rounded-md bg-acc-dark px-4 py-3 font-semibold text-white hover:bg-acc ${focusRing}`}
+            disabled={submitting}
+            aria-busy={submitting}
+            className={`w-full rounded-md bg-acc-dark px-4 py-3 font-semibold text-white transition hover:bg-acc disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
           >
-            Create account
+            {submitting ? "Creating account..." : "Create account"}
           </button>
         </form>
 

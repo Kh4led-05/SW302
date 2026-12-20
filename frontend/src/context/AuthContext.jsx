@@ -19,6 +19,8 @@ function toSession(user) {
     name: user.name,
     email: user.email,
     goal: user.goal,
+    height: user.height,
+    weight: user.weight,
     joined: user.joined,
     photo: user.photo,
   }
@@ -52,23 +54,28 @@ export function AuthProvider({ children }) {
     [saveSession]
   )
 
-  const register = useCallback(async ({ name, email, password, goal }) => {
-    const cleanEmail = email.trim().toLowerCase()
-    const existing = await findUserByEmail(cleanEmail)
+  const register = useCallback(
+    async ({ name, email, password, goal, height, weight }) => {
+      const cleanEmail = email.trim().toLowerCase()
+      const existing = await findUserByEmail(cleanEmail)
 
-    if (existing.length > 0) {
-      return { ok: false, message: "An account with this email already exists." }
-    }
+      if (existing.length > 0) {
+        return { ok: false, message: "An account with this email already exists." }
+      }
 
-    await createUser({
-      name: name.trim(),
-      email: cleanEmail,
-      password,
-      goal,
-      joined: new Date().toISOString(),
-    })
-    return { ok: true }
-  }, [])
+      await createUser({
+        name: name.trim(),
+        email: cleanEmail,
+        password,
+        goal,
+        height: Number(height),
+        weight: Number(weight),
+        joined: new Date().toISOString(),
+      })
+      return { ok: true }
+    },
+    []
+  )
 
   const logout = useCallback(() => {
     saveSession(null)

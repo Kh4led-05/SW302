@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { loginUser } from "../storage/auth"
+import { Link, useLocation, useNavigate } from "react-router-dom"
+import { useAuth } from "../context/AuthContext"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -49,13 +49,15 @@ function Check() {
 
 export default function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { login } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [remember, setRemember] = useState(false)
   const [errors, setErrors] = useState({})
   const [loginError, setLoginError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const found = validate(email, password)
     if (Object.keys(found).length > 0) {
@@ -63,13 +65,21 @@ export default function Login() {
       setLoginError("")
       return
     }
-    const result = loginUser(email, password)
-    if (!result.ok) {
-      setErrors({})
-      setLoginError(result.message)
-      return
+    setErrors({})
+    setLoginError("")
+    setSubmitting(true)
+    try {
+      const result = await login(email, password)
+      if (!result.ok) {
+        setLoginError(result.message)
+        return
+      }
+      navigate(location.state?.from?.pathname || "/dashboard", { replace: true })
+    } catch (error) {
+      setLoginError(error.message)
+    } finally {
+      setSubmitting(false)
     }
-    navigate("/dashboard")
   }
 
   return (
@@ -156,31 +166,17 @@ export default function Login() {
             />
             <FieldError id="password-error" message={errors.password} />
           </div>
-
-          <div className="flex items-center justify-between text-sm">
-            <label htmlFor="remember" className="flex items-center gap-2 text-gray-700">
-              <input
-                id="remember"
-                name="remember"
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className={`size-4 accent-acc-dark ${focusRing}`}
-              />
-              Remember me
-            </label>
-            <a href="#" className={textLink}>Forgot password?</a>
-          </div>
-
           {loginError && (
             <p role="alert" className="text-sm font-semibold text-red-700">{loginError}</p>
           )}
 
           <button
             type="submit"
-            className={`w-full rounded-md bg-acc-dark px-4 py-3 font-semibold text-white hover:bg-acc ${focusRing}`}
+            disabled={submitting}
+            aria-busy={submitting}
+            className={`w-full rounded-md bg-acc-dark px-4 py-3 font-semibold text-white transition hover:bg-acc disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
           >
-            Login
+            {submitting ? "Logging in..." : "Login"}
           </button>
         </form>
 

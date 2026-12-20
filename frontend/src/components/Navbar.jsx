@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
-import { getCurrentUser, logoutUser } from "../storage/auth"
+import { useAuth } from "../context/AuthContext"
 
 const links = [
   { to: "/", label: "Home" },
@@ -15,10 +15,10 @@ const menuItem =
 export default function Navbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const user = getCurrentUser()
+  const { user, logout } = useAuth()
 
   function handleLogout() {
-    logoutUser()
+    logout()
     navigate("/login")
   }
 
@@ -81,17 +81,19 @@ export default function Navbar() {
             </svg>
           </summary>
           <ul className="absolute right-0 z-10 mt-2 w-40 rounded border border-gray-200 bg-white p-2 shadow">
-            <li><Link to="/profile" className={menuItem}>Profile</Link></li>
             {user ? (
-              <li>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className={`w-full text-left ${menuItem}`}
-                >
-                  Log out
-                </button>
-              </li>
+              <>
+                <li><Link to="/profile" className={menuItem}>Profile</Link></li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className={`w-full text-left ${menuItem}`}
+                  >
+                    Log out
+                  </button>
+                </li>
+              </>
             ) : (
               <>
                 <li><Link to="/login" className={menuItem}>Log in</Link></li>
